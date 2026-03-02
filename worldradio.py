@@ -23,6 +23,10 @@ heroText = {
             'padding': '1rem 1rem 0.5rem',
             'font-family': 'Trebuchet MS, sans-serif'
 }
+dropdownWrap = {
+            'margin': '0 auto 0.75rem',
+            'width': 'min(760px, 88%)'
+}
 playerBar = {
             'position': 'fixed',
             'left': '0',
@@ -70,6 +74,11 @@ for country in countries:
         row = pd.DataFrame ( [[code, countryName]], columns = ['countrycode', 'country'])
         df = pd.concat([df, row])
 
+country_options = [
+    {"label": row["country"], "value": row["countrycode"]}
+    for _, row in df.sort_values("country").iterrows()
+]
+
 
 
 # place one marker per country
@@ -105,6 +114,16 @@ def layout(country="", station_id=0):
             html.H1('Elsewhere Radio', style={'margin-bottom': '0.3rem'}),
             html.P('Pick a country to start listening.', style={'font-size': '1.25rem', 'font-weight': '700', 'color': teal}),
         ], style=heroText),
+        html.Div([
+            dcc.Dropdown(
+                id='country-dropdown',
+                options=country_options,
+                value=country if country else None,
+                placeholder='Or choose a country from the list',
+                clearable=True,
+                style={'font-family': 'Trebuchet MS, sans-serif'}
+            ),
+        ], style=dropdownWrap),
         dcc.Graph(
             id='basic-interactions',
             figure=f,
@@ -180,11 +199,12 @@ def country_code_to_flag(countrycode):
 
     Input('basic-interactions', 'clickData'),
     Input('next-station-btn', 'n_clicks'),
+    Input('country-dropdown', 'value'),
     State('country-code', 'value'),
     State('station-num', 'value'),
     prevent_initial_call=True
 )
-def play_station(clickData, next_clicks, countrycode, station):
+def play_station(clickData, next_clicks, selected_country, countrycode, station):
     triggered = ctx.triggered_id
     if not countrycode:
         countrycode = ""
@@ -208,6 +228,14 @@ def play_station(clickData, next_clicks, countrycode, station):
         if countrycode == "":
             raise PreventUpdate
         i += 1
+    elif triggered == "country-dropdown":
+        if not selected_country:
+            raise PreventUpdate
+        if selected_country != countrycode:
+            i = 0
+        else:
+            i += 1
+        countrycode = selected_country
     else:
         raise PreventUpdate
 
@@ -282,6 +310,15 @@ def play_station(clickData, next_clicks, countrycode, station):
     return None, url, countrycode, i, share_url, country_code_to_flag(countrycode), display_info, "Live"
 
 
+@app.callback(
+    Output('country-dropdown', 'value'),
+    Input('country-code', 'value'),
+    prevent_initial_call=True
+)
+def sync_country_dropdown(countrycode):
+    return countrycode if countrycode else None
+
+
 app.clientside_callback(
     """
     function(n_clicks) {
@@ -319,4 +356,4 @@ app.clientside_callback(
 
 
 if __name__ == '__main__':
-    app.run(debug=True)
+    app.run(debug=True, dev_tools_ui=False)
